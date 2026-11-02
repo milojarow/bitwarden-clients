@@ -1,7 +1,8 @@
 # General
 .DS_Store
 Thumbs.db
-.claude/worktrees/
+.claude/
+CLAUDE.md
 .worktrees/
 
 # IDEs and editors
