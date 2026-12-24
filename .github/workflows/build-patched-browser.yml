@@ -1,0 +1,44 @@
+name: Build patched browser
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm install --global npm@11.21.1
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test restored-tab autofill
+        run: >-
+          node node_modules/jest/bin/jest.js
+          --config apps/browser/jest.config.js --runInBand --runTestsByPath
+          apps/browser/src/autofill/services/autofill-lifecycle.service.spec.ts
+          apps/browser/src/autofill/orchestration/default-orchestrator.spec.ts
+      - name: Check changed files
+        run: |
+          npx prettier --check apps/browser/src/autofill/services/autofill-lifecycle.service.ts apps/browser/src/autofill/services/autofill-lifecycle.service.spec.ts apps/browser/src/autofill/orchestration/default-orchestrator.spec.ts apps/browser/src/manifest.v3.json .github/workflows/build-patched-browser.yml
+          npx eslint apps/browser/src/autofill/services/autofill-lifecycle.service.ts apps/browser/src/autofill/services/autofill-lifecycle.service.spec.ts apps/browser/src/autofill/orchestration/default-orchestrator.spec.ts
+      - name: Build Chrome OSS extension
+        run: npm run build:prod:chrome --workspace @bitwarden/browser
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bitwarden-2026.11.2.1-autofill-fix
+          path: apps/browser/build/
+          if-no-files-found: error
+          retention-days: 7
